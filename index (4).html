@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>Jogo de Territórios com Missões</title>
+  <style>
+    /* ======== CSS - Estilo básico da interface ======== */
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      background: #0f172a;
+      color: #e5e7eb;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    header {
+      padding: 20px;
+      text-align: center;
+    }
+
+    h1 {
+      margin: 0;
+      color: #38bdf8;
+    }
+
+    main {
+      width: 100%;
+      max-width: 900px;
+      padding: 20px;
+      box-sizing: border-box;
+    }
+
+    .painel {
+      background: #020617;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 0 10px rgba(0,0,0,0.4);
+    }
+
+    .painel h2 {
+      margin-top: 0;
+      color: #f97316;
+      font-size: 1.1rem;
+    }
+
+    .jogadores {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .jogador-card {
+      flex: 1;
+      min-width: 200px;
+      background: #030712;
+      border-radius: 8px;
+      padding: 10px;
+      border: 1px solid #1e293b;
+    }
+
+    .jogador-cor {
+      font-weight: bold;
+    }
+
+    .jogador-cor.azul {
+      color: #38bdf8;
+    }
+
+    .jogador-cor.vermelho {
+      color: #fb7185;
+    }
+
+    .status-turno {
+      margin-top: 8px;
+      font-size: 0.95rem;
+    }
+
+    .status-turno strong {
+      color: #a5b4fc;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 8px;
+    }
+
+    th, td {
+      border: 1px solid #1f2937;
+      padding: 6px 8px;
+      text-align: center;
+      font-size: 0.9rem;
+    }
+
+    th {
+      background: #111827;
+    }
+
+    .botoes {
+      margin-top: 10px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      cursor: pointer;
+      font-weight: 600;
+      background: #22c55e;
+      color: #022c22;
+      transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.1s;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 10px rgba(0,0,0,0.35);
+      background: #4ade80;
+    }
+
+    button.secundario {
+      background: #0ea5e9;
+      color: #022c22;
+    }
+
+    button.perigo {
+      background: #f97316;
+      color: #111827;
+    }
+
+    button:disabled {
+      background: #4b5563;
+      color: #9ca3af;
+      cursor: not-allowed;
+      box-shadow: none;
+      transform: none;
+    }
+
+    select {
+      border-radius: 6px;
+      padding: 4px 6px;
+      border: 1px solid #374151;
+      background: #020617;
+      color: #e5e7eb;
+    }
+
+    .log {
+      font-size: 0.85rem;
+      max-height: 200px;
+      overflow-y: auto;
+      background: #020617;
+      border-radius: 8px;
+      padding: 8px;
+      border: 1px solid #1f2937;
+      margin-top: 8px;
+    }
+
+    .log-entry {
+      margin-bottom: 4px;
+    }
+
+    .log-entry span {
+      color: #9ca3af;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Jogo de Territórios com Missões</h1>
+    <p>Missões estratégicas secretas para cada jogador (mostradas apenas uma vez).</p>
+  </header>
+
+  <main>
+    <!-- Painel de jogadores -->
+    <section class="painel">
+      <h2>Jogadores</h2>
+      <div class="jogadores">
+        <div class="jogador-card" id="jogador-0-card">
+          <div><strong>Jogador 1</strong></div>
+          <div class="jogador-cor azul">Cor: Azul</div>
+          <div class="status-turno">
+            Missão: <span id="j1-missao-status">ainda não exibida</span>
+          </div>
+        </div>
+        <div class="jogador-card" id="jogador-1-card">
+          <div><strong>Jogador 2</strong></div>
+          <div class="jogador-cor vermelho">Cor: Vermelha</div>
+          <div class="status-turno">
+            Missão: <span id="j2-missao-status">ainda não exibida</span>
+          </div>
+        </div>
+      </div>
+      <div class="botoes">
+        <button id="btn-iniciar" class="secundario">Iniciar jogo e sortear missões</button>
+        <button id="btn-reiniciar" class="perigo">Reiniciar Jogo (liberar memória)</button>
+      </div>
+      <p class="status-turno">
+        Turno atual: <strong id="turno-atual">-</strong>
+      </p>
+    </section>
+
+    <!-- Mapa de territórios -->
+    <section class="painel">
+      <h2>Mapa de Territórios</h2>
+      <div id="mapa-container"></div>
+    </section>
+
+    <!-- Ações de ataque -->
+    <section class="painel">
+      <h2>Ações de Ataque</h2>
+      <p>Selecione um território atacante (sua cor) e um defensor (cor inimiga):</p>
+      <div>
+        Atacante:
+        <select id="sel-atacante"></select>
+        &nbsp;&nbsp;
+        Defensor:
+        <select id="sel-defensor"></select>
+      </div>
+      <div class="botoes">
+        <button id="btn-atacar">Atacar</button>
+        <button id="btn-proximo-turno" class="secundario">Encerrar turno</button>
+      </div>
+      <div class="log" id="log-batalhas"></div>
+    </section>
+  </main>
+
+  <script>
+    // =========================================================
+    // "Bibliotecas" em JS: aqui já temos Math.random(), Date etc.
+    // Em C teríamos stdio.h, stdlib.h, string.h, time.h
+    // =========================================================
+
+    // Struct Territorio em C:
+    // typedef struct {
+    //   char nome[30];
+    //   char cor[10];
+    //   int tropas;
+    // } Territorio;
+    //
+    // Em JavaScript utilizaremos objetos com essas mesmas propriedades.
+
+    // --------- Estruturas principais (mapa e jogadores) ---------
+    let mapa = null;          // "Territorio* mapa" em C
+    let jogadores = null;     // ponteiro para array de jogadores
+    let jogadorAtual = 0;     // índice 0 ou 1
+
+    // --------- Vetor de missões (equivalente a char* missoes[]) ---------
+    const missoes = [
+      "Conquistar pelo menos 3 territórios (cor do jogador).",
+      "Controlar todos os territórios do mapa (apenas sua cor).",
+      "Ter pelo menos 15 tropas somadas em todos os seus territórios.",
+      "Reduzir qualquer território inimigo a 0 tropas.",
+      "Conquistar pelo menos 1 território de cada cor inimiga."
+    ];
+
+    // Jogadores (equivalente a struct com ponteiros para missões)
+    function criarJogadores() {
+      // Em C poderíamos usar malloc para alocar esse vetor dinamicamente.
+      // Aqui apenas criamos dinamicamente com new Array.
+      jogadores = [
+        {
+          nome: "Jogador 1",
+          cor: "Azul",
+          missao: null,       // "char* missao" -> string em JS
+          missaoRevelada: false,
+          venceu: false
+        },
+        {
+          nome: "Jogador 2",
+          cor: "Vermelha",
+          missao: null,
+          missaoRevelada: false,
+          venceu: false
+        }
+      ];
+    }
+
+    // Criação do mapa de territórios
+    function criarMapa() {
+      // Em C: Territorio* mapa = calloc(tamanho, sizeof(Territorio));
+      // Aqui apenas criamos um array de objetos.
+      mapa = [
+        { nome: "Território Norte", cor: "Azul", tropas: 5 },
+        { nome: "Território Sul", cor: "Vermelha", tropas: 5 },
+        { nome: "Território Leste", cor: "Neutro", tropas: 3 },
+        { nome: "Território Oeste", cor: "Neutro", tropas: 3 },
+        { nome: "Território Central", cor: "Neutro", tropas: 4 }
+      ];
+    }
+
+    // ------------ Função de exibição do mapa -----------------
+    function exibirMapa() {
+      const container = document.getElementById("mapa-container");
+      if (!mapa || mapa.length === 0) {
+        container.innerHTML = "<p>Nenhum mapa carregado.</p>";
+        return;
+      }
+
+      let html = "<table>";
+      html += "<thead><tr><th>#</th><th>Nome</th><th>Cor</th><th>Tropas</th></tr></thead><tbody>";
+      mapa.forEach((t, i) => {
+        html += `<tr>
+          <td>${i}</td>
+          <td>${t.nome}</td>
+          <td>${t.cor}</td>
+          <td>${t.tropas}</td>
+        </tr>`;
+      });
+      html += "</tbody></table>";
+
+      container.innerHTML = html;
+
+      atualizarSelectsTerritorios();
+    }
+
+    // Atualiza os selects de atacante/defensor
+    function atualizarSelectsTerritorios() {
+      const selAtacante = document.getElementById("sel-atacante");
+      const selDefensor = document.getElementById("sel-defensor");
+
+      selAtacante.innerHTML = "";
+      selDefensor.innerHTML = "";
+
+      mapa.forEach((t, i) => {
+        const opt1 = document.createElement("option");
+        opt1.value = i;
+        opt1.textContent = `${i} - ${t.nome} (${t.cor}, ${t.tropas} tropas)`;
+        selAtacante.appendChild(opt1);
+
+        const opt2 = document.createElement("option");
+        opt2.value = i;
+        opt2.textContent = `${i} - ${t.nome} (${t.cor}, ${t.tropas} tropas)`;
+        selDefensor.appendChild(opt2);
+      });
+    }
+
+    // ------------ Atribuição de missão  -----------------
+    /**
+     * Em C: void atribuirMissao(char* destino, char* missoes[], int totalMissoes)
+     * Aqui, destino é um jogador (objeto), missoes é o vetor, e totalMissoes é missoes.length.
+     */
+    function atribuirMissao(jogador, missoes, totalMissoes) {
+      const indice = Math.floor(Math.random() * totalMissoes); // rand() % totalMissoes
+      const texto = missoes[indice];
+
+      // Em C usaríamos strcpy(destino, missoes[indice]);
+      // Aqui apenas atribuimos a string.
+      jogador.missao = texto;
+    }
+
+    // ------------ Exibir missão (apenas uma vez) --------------
+    function exibirMissao(jogadorIndex) {
+      const jog = jogadores[jogadorIndex];
+      if (!jog.missao || jog.missaoRevelada) return;
+
+      alert(`${jog.nome} (cor ${jog.cor})\nSua missão secreta é:\n\n${jog.missao}`);
+      jog.missaoRevelada = true;
+
+      if (jogadorIndex === 0) {
+        document.getElementById("j1-missao-status").textContent = "já exibida";
+      } else {
+        document.getElementById("j2-missao-status").textContent = "já exibida";
+      }
+    }
+
+    // ------------ Verificação de missão -----------------------
+    /**
+     * Em C: int verificarMissao(char* missao, Territorio* mapa, int tamanho)
+     * Aqui usamos: missão (string), mapa (array) e cor do jogador.
+     * Retorna true se missão foi cumprida.
+     */
+    function verificarMissao(missao, mapa, corJogador) {
+      if (!missao) return false;
+
+      // Contagens úteis
+      let territoriosDoJogador = 0;
+      let totalTropasJogador = 0;
+      let existeTerritorioInimigoZeroTropas = false;
+      const coresInimigasConquistadas = new Set();
+
+      mapa.forEach(t => {
+        if (t.cor === corJogador) {
+          territoriosDoJogador++;
+          totalTropasJogador += t.tropas;
+        } else if (t.cor !== "Neutro" && t.tropas === 0) {
+          // território inimigo que foi reduzido a 0 tropas
+          existeTerritorioInimigoZeroTropas = true;
+        }
+
+        // território inimigo que não é neutro e não é do jogador
+        if (t.cor !== "Neutro" && t.cor !== corJogador) {
+          coresInimigasConquistadas.add(t.cor);
+        }
+      });
+
+      // Lógica simples baseada em trechos de texto das missões
+      if (missao.includes("3 territórios")) {
+        return territoriosDoJogador >= 3;
+      }
+
+      if (missao.includes("todos os territórios do mapa")) {
+        // Jogador controla todos os territórios
+        const total = mapa.length;
+        return territoriosDoJogador === total;
+      }
+
+      if (missao.includes("15 tropas")) {
+        return totalTropasJogador >= 15;
+      }
+
+      if (missao.includes("0 tropas")) {
+        return existeTerritorioInimigoZeroTropas;
+      }
+
+      if (missao.includes("1 território de cada cor inimiga")) {
+        // Aqui simplificamos e exigimos pelo menos 1 território com cor diferente do jogador.
+        // (em um jogo maior, poderíamos armazenar melhor as cores inimigas originais)
+        return coresInimigasConquistadas.size >= 1;
+      }
+
+      // Caso padrão
+      return false;
+    }
+
+    // ------------ Função de ataque ----------------------------
+    /**
+     * Em C: void atacar(Territorio* atacante, Territorio* defensor)
+     * Usaria rand() para rolar dados entre 1 e 6.
+     *
+     * Aqui: atacante e defensor são objetos Territorio dentro do array mapa.
+     */
+    function atacar(atacante, defensor) {
+      const dadoAtacante = Math.floor(Math.random() * 6) + 1; // 1 a 6
+      const dadoDefensor = Math.floor(Math.random() * 6) + 1;
+
+      adicionarLog(`Ataque de "${atacante.nome}" (${atacante.cor}) contra "${defensor.nome}" (${defensor.cor}). Dados: A=${dadoAtacante}, D=${dadoDefensor}`);
+
+      if (dadoAtacante > dadoDefensor) {
+        // Atacante vence: defensor muda de cor e recebe metade das tropas do atacante
+        const tropasTransferidas = Math.max(1, Math.floor(atacante.tropas / 2));
+        defensor.cor = atacante.cor;
+        defensor.tropas = tropasTransferidas;
+        atacante.tropas = Math.max(1, atacante.tropas - tropasTransferidas);
+        adicionarLog(`Atacante venceu! "${defensor.nome}" agora pertence à cor ${defensor.cor}.`);
+      } else {
+        // Defensor vence: atacante perde 1 tropa
+        atacante.tropas = Math.max(0, atacante.tropas - 1);
+        adicionarLog(`Defensor venceu! "${atacante.nome}" perde 1 tropa (agora ${atacante.tropas}).`);
+      }
+    }
+
+    // ------------ Log de batalhas -----------------------------
+    function adicionarLog(texto) {
+      const logDiv = document.getElementById("log-batalhas");
+      const p = document.createElement("div");
+      p.className = "log-entry";
+      const horario = new Date().toLocaleTimeString();
+      p.innerHTML = `<span>[${horario}]</span> ${texto}`;
+      logDiv.prepend(p); // insere no topo
+    }
+
+    // ------------ Verificação silenciosa por turno -----------
+    function verificarVitoriaTurno() {
+      const jog = jogadores[jogadorAtual];
+      if (verificarMissao(jog.missao, mapa, jog.cor)) {
+        jog.venceu = true;
+        adicionarLog(`MISSÃO CUMPRIDA! ${jog.nome} (cor ${jog.cor}) venceu o jogo.`);
+        alert(`MISSÃO CUMPRIDA!\n\n${jog.nome} (cor ${jog.cor}) venceu o jogo!`);
+        encerrarJogo();
+      }
+    }
+
+    // ------------ Encerrar jogo (desabilitar botões) ---------
+    function encerrarJogo() {
+      document.getElementById("btn-atacar").disabled = true;
+      document.getElementById("btn-proximo-turno").disabled = true;
+    }
+
+    // ------------ Liberação de memória ------------------------
+    /**
+     * Em C: void liberarMemoria(Territorio* mapa, char** missoesJogadores, ...)
+     * Aqui, como há garbage collector, apenas "quebramos" as referências.
+     */
+    function liberarMemoria() {
+      mapa = null;
+      jogadores = null;
+      jogadorAtual = 0;
+
+      document.getElementById("mapa-container").innerHTML = "";
+      document.getElementById("sel-atacante").innerHTML = "";
+      document.getElementById("sel-defensor").innerHTML = "";
+      document.getElementById("log-batalhas").innerHTML = "";
+
+      document.getElementById("j1-missao-status").textContent = "ainda não exibida";
+      document.getElementById("j2-missao-status").textContent = "ainda não exibida";
+      document.getElementById("turno-atual").textContent = "-";
+
+      document.getElementById("btn-atacar").disabled = true;
+      document.getElementById("btn-proximo-turno").disabled = true;
+    }
+
+    // ------------ Iniciar jogo -------------------------------
+    function iniciarJogo() {
+      liberarMemoria();       // garante estado limpo
+      criarMapa();
+      criarJogadores();
+
+      // "srand(time(NULL))" em JS é implicitamente representado por Math.random()
+      // Atribuir missões
+      atribuirMissao(jogadores[0], missoes, missoes.length);
+      atribuirMissao(jogadores[1], missoes, missoes.length);
+
+      // Exibir missão APENAS UMA VEZ para cada jogador
+      exibirMissao(0);
+      exibirMissao(1);
+
+      exibirMapa();
+
+      jogadorAtual = 0;
+      atualizarTurnoUI();
+
+      document.getElementById("btn-atacar").disabled = false;
+      document.getElementById("btn-proximo-turno").disabled = false;
+      adicionarLog("Jogo iniciado. Missões sorteadas e exibidas individualmente.");
+    }
+
+    // ------------ Atualizar texto do turno -------------------
+    function atualizarTurnoUI() {
+      if (!jogadores) return;
+      const jog = jogadores[jogadorAtual];
+      document.getElementById("turno-atual").textContent =
+        `${jog.nome} (cor ${jog.cor})`;
+    }
+
+    // ------------ Próximo turno ------------------------------
+    function proximoTurno() {
+      if (!jogadores) return;
+      jogadorAtual = (jogadorAtual + 1) % jogadores.length;
+      adicionarLog(`Turno passado para ${jogadores[jogadorAtual].nome} (${jogadores[jogadorAtual].cor}).`);
+      atualizarTurnoUI();
+      // Verificação silenciosa é feita após ataques, mas aqui poderíamos
+      // colocar alguma outra checagem de estado, se necessário.
+    }
+
+    // ------------ Validação de ataque ------------------------
+    function executarAtaque() {
+      if (!mapa || !jogadores) return;
+
+      const selAtacante = document.getElementById("sel-atacante");
+      const selDefensor = document.getElementById("sel-defensor");
+
+      const idxAtacante = parseInt(selAtacante.value, 10);
+      const idxDefensor = parseInt(selDefensor.value, 10);
+
+      if (idxAtacante === idxDefensor) {
+        alert("O atacante e o defensor não podem ser o mesmo território.");
+        return;
+      }
+
+      const territorioAtacante = mapa[idxAtacante];
+      const territorioDefensor = mapa[idxDefensor];
+      const jog = jogadores[jogadorAtual];
+
+      // Validar se atacante é do jogador atual
+      if (territorioAtacante.cor !== jog.cor) {
+        alert("Você só pode atacar a partir de territórios da sua própria cor!");
+        return;
+      }
+
+      // Validar se defensor é inimigo (não mesma cor e não neutro)
+      if (territorioDefensor.cor === jog.cor) {
+        alert("Você não pode atacar territórios da sua própria cor.");
+        return;
+      }
+
+      if (territorioDefensor.cor === "Neutro") {
+        alert("Você só pode atacar territórios inimigos (não neutros).");
+        return;
+      }
+
+      // Executa o ataque
+      atacar(territorioAtacante, territorioDefensor);
+
+      // Atualiza mapa após o ataque
+      exibirMapa();
+
+      // Verifica silenciosamente se a missão foi cumprida
+      verificarVitoriaTurno();
+    }
+
+    // ------------ Eventos de interface -----------------------
+    document.getElementById("btn-iniciar").addEventListener("click", iniciarJogo);
+    document.getElementById("btn-reiniciar").addEventListener("click", () => {
+      if (confirm("Deseja realmente reiniciar o jogo e liberar a memória?")) {
+        liberarMemoria();
+      }
+    });
+    document.getElementById("btn-atacar").addEventListener("click", executarAtaque);
+    document.getElementById("btn-proximo-turno").addEventListener("click", proximoTurno);
+
+    // Inicialmente desabilitado até clicar em "Iniciar"
+    document.getElementById("btn-atacar").disabled = true;
+    document.getElementById("btn-proximo-turno").disabled = true;
+  </script>
+</body>
+</html>
